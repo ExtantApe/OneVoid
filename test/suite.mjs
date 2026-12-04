@@ -11,6 +11,8 @@ let s
 let LANDING = { dim: 'minecraft:overworld', x: 0.5, z: 3.5 }
 let GATE = null
 const atLanding = w => w.dim === LANDING.dim && Math.abs(w.x - LANDING.x) < 1 && Math.abs(w.z - LANDING.z) < 1
+// On top of Ash's one block (island 0, at 0 100 0): where a OneBlock death respawns them (D431).
+const atIsland = w => w.dim === 'minecraft:oneblock' && Math.abs(w.x - 0.5) < 1.5 && Math.abs(w.z - 0.5) < 1.5 && w.y > 100.5 && w.y < 102.5
 
 const TEST_CONFIG = {
   '    one-in: 3': '    one-in: 1',
@@ -155,6 +157,11 @@ async function platform(on = true) {
   await s.run(`execute in minecraft:oneblock run fill -6 100 -6 6 100 6 ${on ? 'minecraft:stone replace minecraft:air' : 'minecraft:air replace minecraft:stone'}`, /Successfully|No blocks|filled|Changed/)
 }
 
+// The one block can be broken into air for a moment. A respawn needs it solid, so make sure it is.
+async function solidBlock() {
+  await s.run('execute in minecraft:oneblock if block 0 100 0 minecraft:air run setblock 0 100 0 minecraft:dirt', /./)
+}
+
 async function home(b) {
   let w = await where(b.username)
   if (w.dim !== 'minecraft:oneblock') { await gate(b.username); await sleep(1000) }
@@ -247,27 +254,29 @@ const tests = {
     await home(a)
     await platform(true)
     await s.run('execute in minecraft:oneblock run forceload add -16 -16 15 15', /./)
-    await s.run('execute in minecraft:oneblock run tp Ash 0.5 101 0.5', /Teleported/)
+    await solidBlock()
+    // Die away from the one block, so the respawn there doesn't pick the drops straight back up.
+    await s.run('execute in minecraft:oneblock run tp Ash 5.5 101 5.5', /Teleported/)
     await s.run('clear Ash', /Removed|No items/)
     await s.run('give Ash dirt 7', /Gave/); await s.run('give Ash stone_axe 1', /Gave/)
-    await s.run('execute in minecraft:oneblock run spawnpoint Ash 1 101 1', /[Ss]pawn/)
+    await s.run('execute in minecraft:oneblock run spawnpoint Ash -5 101 -5', /[Ss]pawn/)
     await sleep(1000)
     check('island death: starting items', count(a, 'dirt') === 7 && count(a, 'stone_axe') === 1)
     await s.run('kill Ash', /Killed/)
     await sleep(4000)
     const w = await where('Ash')
-    check('island death: respawned outside the gate despite the respawn point', atLanding(w), JSON.stringify(w))
-    check('island death: lobby inventory, no OneBlock items', summary(a).diamond === 5 && !summary(a).dirt && !summary(a).stone_axe, JSON.stringify(summary(a)))
-    const n = await itemsNear(0.5, 101, 0.5, 8)
+    check('island death: respawned on their own one block despite the respawn point', atIsland(w), JSON.stringify(w))
+    check('island death: nothing carried, and no lobby items brought in', !summary(a).diamond && !summary(a).dirt && !summary(a).stone_axe, JSON.stringify(summary(a)))
+    const n = await itemsNear(5.5, 101, 5.5, 3)
     const probe = async label => { const m = s.mark(); s.cmd('execute as @e[type=item] run data get entity @s'); await sleep(1500); console.log('   ' + label + ':\n' + s.since(m).split('\n').filter(l => /entity data/.test(l)).map(l => '     ' + (l.match(/Pos: \[[^\]]*\]/)?.[0] ?? '') + ' ' + (l.match(/Age: -?\d+s/)?.[0] ?? '') + ' ' + (l.match(/id: "minecraft:[a-z_]+"/)?.[0] ?? '') + ' ' + (l.match(/onevoid:[a-z-]+": [^,}]+/)?.[0] ?? '')).join('\n')) }
     if (process.env.PROBE) await probe('after death')
     check('island death: both items dropped on the island, and no extra copies', n === 2, `${n} item entities`)
     const m = s.mark(); s.cmd('tick sprint 30000'); await s.waitFor(/Sprint completed/, 600000, m)
     if (process.env.PROBE) await probe('after 25 min')
-    const n25 = await itemsNear(0.5, 101, 0.5, 8)
+    const n25 = await itemsNear(5.5, 101, 5.5, 3)
     check('island death: items still there after 25 minutes', n25 === n, `${n25} of ${n}`)
     const m2 = s.mark(); s.cmd('tick sprint 7000'); await s.waitFor(/Sprint completed/, 600000, m2)
-    const n31 = await itemsNear(0.5, 101, 0.5, 8)
+    const n31 = await itemsNear(5.5, 101, 5.5, 3)
     check('island death: gone after about 30 minutes', n31 === 0, `${n31} left`)
     await s.run('execute in minecraft:oneblock run forceload remove -16 -16 15 15', /./)
     a.quit(); await sleep(1000)
@@ -277,6 +286,7 @@ const tests = {
     const a = await bot('Ash')
     await home(a)
     await platform(false)
+    await solidBlock()
     await s.run('clear Ash', /Removed|No items/)
     await s.run('give Ash diamond_sword 1', /Gave/); await s.run('give Ash iron_chestplate 1', /Gave/); await s.run('give Ash cobblestone 64', /Gave/)
     await sleep(800)
@@ -289,8 +299,15 @@ const tests = {
     check('void death: meter charged by the agreed values (14 + 16 + about 0.2)', gain > 30 && gain < 30.5, gain.toFixed(3))
     await heard(a, /The void took what you carried/, 3000, m).then(() => check('void death: told it counted', true)).catch(e => check('void death: told it counted', false, e.message))
     const w = await where('Ash')
-    check('void death: respawned outside the gate', atLanding(w), JSON.stringify(w))
-    check('void death: nothing reached the lobby inventory', JSON.stringify(summary(a)) === JSON.stringify({ diamond: 5 }), JSON.stringify(summary(a)))
+    check('void death: respawned on their own one block', atIsland(w), JSON.stringify(w))
+    await heard(a, /back on your island/, 3000, m).then(() => check('void death: told where they are and how to leave', true)).catch(e => check('void death: told where they are and how to leave', false, e.message))
+    check('void death: nothing carried after the respawn', JSON.stringify(summary(a)) === '{}', JSON.stringify(summary(a)))
+    // The live loop (2026-12-03): no second death follows on its own.
+    const quiet = s.mark()
+    await sleep(5000)
+    const still = await where('Ash')
+    const again = (s.since(quiet).match(/Ash (fell out of the world|didn't want to live in the same world)/g) ?? []).length
+    check('void death: still standing on the island five seconds later, no second death', atIsland(still) && again === 0, JSON.stringify({ still, again }))
     a.quit(); await sleep(1000)
   },
 
@@ -745,38 +762,43 @@ const tests = {
     check('way bell: back where the bell was rung', back.dim === 'minecraft:oneblock' && Math.hypot(back.x - spot.x, back.z - spot.z) < 0.6 && Math.abs(back.y - spot.y) < 0.6, JSON.stringify({ back, spot }))
     const after = { inv: summary(a), xp: a.experience.level, hp: Math.round(a.health), food: a.food }
     check('way bell: same inventory, XP, health and hunger', JSON.stringify(after) === JSON.stringify(mid), JSON.stringify({ mid, after }))
-    // The server session's repro (2026-11-10): after a bell trip and back, a void death must still respawn outside
-    // the OneBlock gate, not on the island.
+    // After a bell trip and back, a void death respawns on the island (D431), not at the gate.
+    await solidBlock()
     const m = a.chatLog.length
     await s.run('execute in minecraft:oneblock run tp Ash 0.5 -75 0.5', /Teleported/)
     await sleep(6000)
     const died = await where('Ash')
-    check('way bell: after a bell trip and back, a void death still respawns outside the gate', atLanding(died), JSON.stringify(died))
-    await heard(a, /back at the Waycave/, 3000, m).then(() => check('way bell: and says so', true)).catch(e => check('way bell: and says so', false, e.message))
-    // What the real server's rehearsal saw: something moves the player back onto the island right after the respawn.
-    // Played here by the console, within the first tick or two. OneVoid must still end with them at the gate.
-    await s.run('execute in minecraft:oneblock run tp Ash 2.5 101 0.5', /Teleported/)
+    check('way bell: after a bell trip and back, a void death respawns on the island', atIsland(died), JSON.stringify(died))
+    await heard(a, /back on your island/, 3000, m).then(() => check('way bell: and says so', true)).catch(e => check('way bell: and says so', false, e.message))
+    // Something moves the player right after the respawn, played here by the console within the first tick or two.
+    // OneVoid must still end with them on their island.
     const mark = s.mark()
     await s.run('execute in minecraft:oneblock run tp Ash 0.5 -75 0.5', /Teleported/)
     await new Promise(res => { a.once('spawn', res); setTimeout(res, 8000) })
-    s.cmd('execute in minecraft:oneblock run tp Ash 2.5 101 0.5')
+    s.cmd('execute in minecraft:oneblock run tp Ash 5.5 101 5.5')
     await sleep(3000)
     const moved = await where('Ash')
-    check('way bell: if another plugin moves them back after the respawn, OneVoid still puts them at the gate', atLanding(moved), JSON.stringify(moved))
-    check('way bell: and the console says what happened', /Something moved Ash away from the Waycave's OneBlock gate after their respawn/.test(s.since(mark)))
-    // What Multiverse-Inventories did on the real server's copy: right after the respawn, it put the player back on their
-    // last spot in the station, the step into the OneBlock gate. OneVoid puts them back at the landing, and Waycave
-    // (0.7.0) won't fire a gate for someone a teleport put next to it until they've stepped clear.
-    if (REAL_WAYCAVE && GATE) {
-      const mark2 = s.mark()
-      await s.run('execute in minecraft:oneblock run tp Ash 0.5 -75 0.5', /Teleported/)
-      await new Promise(res => { a.once('spawn', res); setTimeout(res, 8000) })
-      s.cmd(`execute in minecraft:${GATE.world} run tp Ash ${GATE.x + 0.5} ${GATE.y} ${GATE.z + 0.5}`)
-      await sleep(4000)
-      const after = await where('Ash')
-      check('way bell: put on the step into the gate after the respawn, they end at the landing, not on the island', atLanding(after), JSON.stringify(after))
-      check('way bell: and the gate did not take them', !/minecraft:oneblock/.test(after.dim) && !s.since(mark2).includes('handed to OneVoid'), JSON.stringify(after))
-    }
+    check('way bell: if another plugin moves them after the respawn, OneVoid puts them back on the island', atIsland(moved), JSON.stringify(moved))
+    check('way bell: and the console says what happened', /Something moved Ash away from where OneVoid respawned them/.test(s.since(mark)))
+    // The live loop's second half: arriving in OneBlock over the void (Multiverse-Inventories can restore the spot
+    // where they fell). Played here by teleporting from the Waycave to a spot with nothing under it.
+    await ring(a, bell, 3)
+    await sleep(3000)
+    const mOver = a.chatLog.length, meterOver = meterOf(a)
+    await s.run('execute in minecraft:oneblock run tp Ash 0.5 60 0.5', /Teleported/)
+    await sleep(2500)
+    const caught = await where('Ash')
+    check('over the void: arriving in OneBlock over the void, they are caught and put on the island', atIsland(caught), JSON.stringify(caught))
+    check('over the void: no death, nothing given to the void', meterOf(a) === meterOver && !a.chatLog.slice(mOver).some(l => /The void took/.test(l)))
+    await heard(a, /over the void/, 3000, mOver).then(() => check('over the void: told why they moved', true)).catch(e => check('over the void: told why they moved', false, e.message))
+    // Logging out while falling: they come back over the void, and are caught on join.
+    await s.run('execute in minecraft:oneblock run tp Ash 0.5 60 0.5', /Teleported/)
+    a.quit(); await sleep(1500)
+    const a2 = await bot('Ash'); await sleep(2500)
+    const joined = await where('Ash')
+    check('over the void: joining over the void puts them on the island', atIsland(joined), JSON.stringify(joined))
+    a2.quit(); await sleep(1000)
+    return
     a.quit(); await sleep(1000)
   },
 }

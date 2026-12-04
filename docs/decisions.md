@@ -7,7 +7,7 @@ The owner's decisions for Voidwell, with dates. Later work follows these without
 - Name: Voidwell, kept by the owner on 2026-11-08 (relayed by Helm), one word everywhere.
 - Players enter OneBlock through the Waystation's OneBlock gate. On the first trip they get an island. After that they arrive where they last left, at their way bell.
 - Players leave by the island's way bell. Leaving saves their state in the OneBlock world and puts them at the Waystation, outside the OneBlock gate.
-- Every OneBlock death respawns the player outside the OneBlock gate, even with a bed set. Items drop normally where the player died.
+- Every OneBlock death respawns the player outside the OneBlock gate, even with a bed set. Items drop normally where the player died. (Respawn replaced on 2026-12-04 by D431, below: on the player's own island.)
 - The OneBlock inventory never leaves the OneBlock world. It's its own Multiverse-Inventories group.
 - Players use no `/ob` commands. Admins keep them. Voidwell does whatever players still need, such as making their island.
 - Items given to the void charge a meter, whether thrown in or lost in a void death, and it works the same on purpose or by accident. Stronger items charge it faster, armour included.
@@ -56,3 +56,9 @@ The owner's decisions for Voidwell, with dates. Later work follows these without
 - Waycave stays a required dependency (`load: BEFORE`, `required: true`, `join-classpath: true`), not a soft one. Walking in through the OneBlock gate, the landing spot for the bell and the respawn all come from it, so without it nothing OneVoid does has anywhere to go. A soft dependency would load a plugin that can't do its job. The landing lookup was already fail-closed (an empty answer means a warning and no trip), and that stays.
 - Waycave's cave world is named `waycave` (it was `waystation`). Install notes and the test harness use that name. The gate id `station-oneblock` is unchanged.
 - Waycave 0.8.0 is the first supported version. 0.3.0 and earlier of OneVoid can't load with it.
+
+## 2026-12-04: a OneBlock death respawns on the player's own island (D431)
+
+- **Owner, Games chat 2026-12-03:** "If you die in oneblock, then try to go back through the portal to it, it takes you back to where you were -- the void. And you die again. So once you die in oneblock, you should respawn on your oneblock. Then you can ring the bell to go back to the waycave." Chosen: "Yes, respawn on the island (Recommended)".
+- This replaces the 2026-11-08 rule that every OneBlock death respawns outside the OneBlock gate. A bed or respawn anchor is still ignored. Void deaths still charge the meter.
+- Implementation choices (can be changed): the respawn goes to the top of the player's own one block. If that isn't safe, it goes to their saved bell spot, but only if that spot is on their own island. After that it goes to the Waycave's gate, and last to the main world's spawn. A spot is used only if it lies on the player's own island and they're a member there; when that can't be confirmed, the next choice is tried. A player who arrives in or logs into the OneBlock world with nothing under them but the void is moved the same way before they fall. Players who can fly, and creative or spectator players, are left alone.

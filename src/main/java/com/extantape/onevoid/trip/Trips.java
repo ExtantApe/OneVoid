@@ -31,6 +31,90 @@ public final class Trips {
         return service.landing(w.getName());
     }
 
+    /**
+     * Where this player belongs if they die in OneBlock or turn up over its void: their own island when it's safe,
+     * otherwise the Waycave's gate, otherwise the main world's spawn. See {@link RespawnChoice}.
+     */
+    public RespawnChoice.Choice<Location> home(Player p) {
+        PlayerData d = plugin.store.get(p.getUniqueId());
+        Location worldSpawn = Bukkit.getWorlds().get(0).getSpawnLocation();
+        return RespawnChoice.choose(p.getUniqueId(), toLocation(d.lastSpot), landing(), worldSpawn, facts);
+    }
+
+    private final RespawnChoice.Facts<Location> facts = new RespawnChoice.Facts<>() {
+        @Override
+        public int islandOf(java.util.UUID player) {
+            return plugin.bridge.islandOf(player);
+        }
+
+        @Override
+        public boolean isMember(int island, java.util.UUID player) {
+            return plugin.bridge.members(island).contains(player);
+        }
+
+        @Override
+        public Optional<Location> islandTop(int island) {
+            if (plugin.bridge.world() == null || island < 0 || island >= plugin.bridge.islandCount()) return Optional.empty();
+            return Optional.of(plugin.bridge.oneBlock(island).add(0.5, 1, 0.5));
+        }
+
+        @Override
+        public int islandAt(Location place) {
+            return plugin.bridge.inWorld(place) ? plugin.bridge.islandAt(place) : -1;
+        }
+
+        @Override
+        public boolean safe(Location place) {
+            return Trips.safe(place);
+        }
+    };
+
+    /**
+     * A player in the OneBlock world with nothing under them but the void: put them where a respawn would, before
+     * they fall. This catches a log-in mid-fall, and a plugin that drops them back at the spot where they last died
+     * (Multiverse-Inventories' last location can do that). Players who can fly are left alone.
+     */
+    public void catchOverVoid(Player p) {
+        if (!p.isOnline() || !plugin.bridge.inWorld(p.getLocation()) || p.getAllowFlight()) return;
+        if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR || p.getGameMode() == org.bukkit.GameMode.CREATIVE) return;
+        Location at = p.getLocation();
+        World w = at.getWorld();
+        if (!RespawnChoice.overVoid(at.getBlockY(), w.getMinHeight(),
+                y -> !w.getBlockAt(at.getBlockX(), y, at.getBlockZ()).getType().isAir())) return;
+        RespawnChoice.Choice<Location> to = home(p);
+        plugin.getLogger().info(p.getName() + " was over the void in OneBlock at " + at.getBlockX() + ", " + at.getBlockY()
+                + ", " + at.getBlockZ() + ". Moving them to " + describe(to.kind()) + " before they fall.");
+        p.setFallDistance(0);
+        p.teleportAsync(to.where(), TeleportCause.PLUGIN).thenAccept(ok -> {
+            if (!ok) return;
+            p.setFallDistance(0);
+            tellWhere(p, to.kind(), "You were over the void, so OneVoid moved you. ");
+        });
+    }
+
+    static String describe(RespawnChoice.Kind kind) {
+        return switch (kind) {
+            case ISLAND -> "their one block";
+            case SAVED_SPOT -> "their way bell";
+            case WAYCAVE -> "the Waycave's OneBlock gate";
+            case WORLD_SPAWN -> "the main world's spawn";
+        };
+    }
+
+    /** Tells the player where they are now and how to carry on, in plain words. */
+    public void tellWhere(Player p, RespawnChoice.Kind kind, String before) {
+        boolean hasIsland = plugin.bridge.islandOf(p.getUniqueId()) >= 0;
+        switch (kind) {
+            case ISLAND, SAVED_SPOT -> Text.tell(p, before + "You're back on your island. Ring your <aqua>way bell</aqua> "
+                    + plugin.settings.rings + " times to go to the Waycave.");
+            case WAYCAVE -> Text.tell(p, before + (hasIsland
+                    ? "Your island wasn't safe to stand on, so you're at the Waycave. Walk through the OneBlock gate to go back."
+                    : "You're at the Waycave. Walk through the OneBlock gate to get an island of your own."));
+            case WORLD_SPAWN -> Text.warn(p, before + "Your island and the Waycave couldn't be reached, so you're at the "
+                    + "world spawn. Please tell an admin.");
+        }
+    }
+
     /** Through the OneBlock gate. First time: a new island. After that: back where they rang the bell. */
     public void enter(Player p) {
         World w = plugin.bridge.world();

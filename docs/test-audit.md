@@ -2,6 +2,21 @@
 
 Kept by this repo's owning lead (Minecraft: Plugins Lead), per `~/Code/CLAUDE.md`, "Test self-audits". Newest first.
 
+## 2026-12-04: respawn on the island (K1029, D431)
+
+A death loop on the real server (2026-12-03, five deaths in about two minutes): the respawn at the Waycave was moved onto the step into the OneBlock gate, the gate fired, and the player arrived at their last OneBlock spot, which was where they fell. They had also logged in over the void once. D431 moves the respawn onto the player's own island, which keeps them in the OneBlock world.
+
+| Promise | Covered by |
+| --- | --- |
+| A OneBlock death respawns on top of the player's own one block, bed or anchor ignored | unit `respawnsOnTopOfTheirOwnOneBlock`, `aBedOrAnchorIsNeverUsed`, `aTeammateRespawnsOnTheIslandTheyShare`; bots "island death: respawned on their own one block despite the respawn point", "void death: respawned on their own one block" |
+| Never respawned onto another player's island (kids' safety, fails closed) | unit `neverOntoAnotherPlayersIslandFromAStaleSavedSpot`, `neverOntoAnIslandTheyAreNotAMemberOf`, `neverOntoAnotherIslandWhenTheirIslandTopPointsThere`, `aPlayerWithNoIslandIsNeverPutOnSomeoneElsesEvenWithASavedSpotThere` |
+| Never respawned over the void | unit `aSpawnPointInTheVoidIsNeverChosen`, `anUnsafeOneBlockFallsBackToTheirSavedSpotByTheBell`; bots "void death: still standing on the island five seconds later, no second death" |
+| Island missing, or no island yet: the Waycave; nothing safe at all: the world spawn | unit `aMissingIslandGoesToTheWaycave`, `aPlayerWithNoIslandYetGoesToTheWaycave`, `noSafeIslandAndNoWaycaveGoesToTheWorldSpawn` |
+| Moved after the respawn: put back on the island, console says so | bots "if another plugin moves them after the respawn, OneVoid puts them back on the island", "and the console says what happened" |
+| Arriving or logging in over the void: moved before they fall | unit `overVoid*`; bots "over the void: …" (four checks) |
+
+Gaps: the bot checks above are written but have not run yet (no test server was free). The old gate-step checks from 0.1.2 are removed, because a death no longer leaves the OneBlock world. Not covered by any test: Multiverse-Core's or Multiverse-Inventories' own respawn handling on a same-world respawn; that needs a rehearsal on a copy of the real server.
+
 ## 2026-11-10: the respawn, for real (0.1.2)
 
 0.1.1's trace on the Server lead's copy found the cause: Multiverse-Inventories' `apply-last-location-for-all-teleports` restored a respawned player's last spot in the station, the step into the OneBlock gate, and the gate fired.

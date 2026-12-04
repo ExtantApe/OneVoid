@@ -115,8 +115,8 @@ public final class OneVoidPlugin extends JavaPlugin implements Listener {
         List<String> out = new ArrayList<>(bridge.conflicts());
         World w = bridge.world();
         if (trips.landing().isEmpty())
-            out.add("Waycave gives no landing spot for the OneBlock world yet. Bell trips and respawns can't reach "
-                    + "the station until it does. Is its OneBlock gate set up with hand-over: true?");
+            out.add("Waycave gives no landing spot for the OneBlock world yet. Bell trips can't reach the station until "
+                    + "it does, and a player whose island isn't safe to respawn on goes to the main world's spawn. Is its OneBlock gate set up with hand-over: true?");
         Plugin graves = Bukkit.getPluginManager().getPlugin("LanternGraves");
         if (graves != null && graves.isEnabled() && w != null
                 && !graves.getConfig().getStringList("disabled-worlds").contains(w.getName()))
@@ -157,6 +157,8 @@ public final class OneVoidPlugin extends JavaPlugin implements Listener {
     private void onJoin(Player p) {
         PlayerData d = store.get(p.getUniqueId());
         rewards.applyFeatherfall(p, d);
+        // Logged out while falling, or dead in the void: they'd join over the void and die again.
+        Bukkit.getScheduler().runTaskLater(this, () -> trips.catchOverVoid(p), 1L);
         Bukkit.getScheduler().runTaskLater(this, () -> {
             if (!p.isOnline()) return;
             if (d.travelReturn != null && d.powerLeft(com.extantape.onevoid.reward.Reward.ISLAND_TRAVEL.id, System.currentTimeMillis()) <= 0)
@@ -167,8 +169,11 @@ public final class OneVoidPlugin extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onWorldChange(PlayerChangedWorldEvent e) {
-        if (bridge.inWorld(e.getPlayer().getLocation()))
-            Bukkit.getScheduler().runTaskLater(this, () -> rewards.deliver(e.getPlayer()), 20L);
+        Player p = e.getPlayer();
+        if (!bridge.inWorld(p.getLocation())) return;
+        // Another plugin can put an arriving player back where they last were in OneBlock, which may be where they fell.
+        Bukkit.getScheduler().runTaskLater(this, () -> trips.catchOverVoid(p), 1L);
+        Bukkit.getScheduler().runTaskLater(this, () -> rewards.deliver(p), 20L);
     }
 
     // Troubleshooting: with -Donevoid.trace=true, log every teleport and respawn with the plugin code that caused it.

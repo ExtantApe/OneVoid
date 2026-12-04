@@ -10,7 +10,7 @@ A OneBlock add-on for Paper. Players walk into OneBlock through the Waycave, rin
 
 **The way bell.** Every island gets a bell on a crying obsidian post, two blocks from the one block. It never replaces one of the player's blocks: if that spot is taken, the bell goes to the nearest free one. A label above it says what it's for. Ringing it three times within 6 seconds takes the player to the Waycave, outside the OneBlock gate. One ring does nothing. Two rings, or rings too far apart, do nothing. Rings closer together than 8 ticks don't count, so holding the button down rings it only slowly: holding it for about a second does count, which is still a deliberate act. Hitting it, explosions, projectiles, redstone and other players' rings don't count. Nobody can break it, move it or blow it up, operators included. Sneaking and ringing opens the island menu.
 
-**Deaths.** Every death in OneBlock respawns the player outside the OneBlock gate, even with a bed set. On an island, items drop as normal and last 30 minutes instead of 5, counted only while the island is loaded. In the void, the items charge the void meter.
+**Deaths.** Every death in OneBlock respawns the player on top of their own one block, even with a bed or respawn anchor set. From there the way bell takes them to the Waycave. If the one block isn't safe to stand on, they go to the spot where they last rang their bell, and failing that to the Waycave's OneBlock gate. A player is never respawned on someone else's island. A player who turns up over the void, for example after logging out while falling, is put back the same way before they fall. On an island, items drop as normal and last 30 minutes instead of 5, counted only while the island is loaded. In the void, the items charge the void meter.
 
 **The void meter.** Items given to the void charge the player's meter. That covers items thrown in, items lost in a void death, and island death drops that roll in later. An item counts only once it's really gone, and only for whoever threw it. Picking it back up first means it never counts. Worth is set by material and enchantments: a diamond chestplate is 56 points, an iron sword 4 and a cobblestone 0.02. Shulker boxes and bundles count with their contents. Damaged gear is worth less. Each repeat of the same item in a day is worth 90% of the one before, so a stack of 64 diamonds is worth about 10 diamonds. A full meter is 100 points. The meter holds up to 200, and a player can charge at most 200 a day. Changes show on the action bar, because OneBlock already uses the boss bar.
 
@@ -39,7 +39,7 @@ With the server stopped:
 1. Copy `OneVoid-0.4.0.jar` to `plugins/`.
 2. In OneBlock, turn off two settings that fight OneVoid: `/ob autojoin false` and `/ob rebirth_on_the_island false`. With autojoin on, OneBlock cancels the trip back to a player's bell.
 3. In Waycave, set the OneBlock world's gate to `hand-over: true` and turn island posts off (`island-posts.enabled: false`). The bell replaces them.
-4. Put the OneBlock world in its own Multiverse-Inventories group, and the `waycave` world in a group with the lobby, so a death in OneBlock is a plain OneBlock-to-lobby swap.
+4. Put the OneBlock world in its own Multiverse-Inventories group, and the `waycave` world in a group with the lobby, so the bell trip out is a plain OneBlock-to-lobby swap.
 5. If LanternGraves is installed, add the OneBlock world to its `disabled-worlds`. Otherwise it puts island deaths in graves. OneVoid takes void-death items before LanternGraves sees them, so the two never both take the same items.
 6. Start the server and run `/onevoid status`. It lists anything still wrong.
 
@@ -77,7 +77,7 @@ Players keep OneBlock's `oneblock.join` permission. OneVoid refuses a typed `/ob
 Bot tests (`test/suite.mjs`) on Paper 26.2, on 127.0.0.1, counting items after each step:
 
 - First visit, the bell (one ring, slow rings, hitting it, TNT), the trip out and back, with the same inventory, XP, health and hunger.
-- Island deaths: drops kept for 25 minutes and gone after 30, respawn outside the gate despite a respawn point, and the lobby inventory untouched.
+- Island deaths: drops kept for 25 minutes and gone after 30, and the lobby inventory untouched. (These ran when a death respawned at the gate. The respawn on the island is covered by unit tests, and its bot tests are written but have not run yet.)
 - Void deaths and throwing: exact meter values, nothing counted until it's gone, picking items back up, a stack of cobblestone, other players' items.
 - Every reward, ending on time. "The void gives back" both ways: a loss gives nothing and starts the meter again 25% full, and the same gear then comes back on a win. Travel between two kids, an adult never offered a kid's island or the other way round, visitors unable to break blocks, sending visitors home. Teams: an invite from the bell, joining, leaving through the shared bell.
 - `/ob` refused and hidden for players, still there for admins.
@@ -90,7 +90,7 @@ Not tested yet:
 
 ## Troubleshooting
 
-- **A player respawns on their island after a OneBlock death.** OneVoid sets the respawn at Waycave's OneBlock gate and checks half a second later that they're within a block of it. If another plugin has moved them, OneVoid puts them back and writes a console warning saying where they'd been moved. Multiverse-Inventories' `apply-last-location-for-all-teleports` is the known cause: it can restore the step into the gate. Waycave 0.8.0 carries the step-clear rule from Waycave 0.7.0. To find any other cause, start the server with `-Donevoid.trace=true`: every teleport and respawn is then logged with the code that caused it. Leave it off otherwise.
+- **A player ends up somewhere other than their island after a OneBlock death.** OneVoid sets the respawn on their one block and checks half a second later that they're within a block of it. If another plugin has moved them, OneVoid puts them back and writes a console warning saying where they'd been moved. Multiverse-Inventories' `apply-last-location-for-all-teleports` is the known cause. A respawn at the Waycave or the world spawn means the island wasn't safe: the console says so for the world spawn. To find any other cause, start the server with `-Donevoid.trace=true`: every teleport and respawn is then logged with the code that caused it. Leave it off otherwise.
 
 ## Build
 

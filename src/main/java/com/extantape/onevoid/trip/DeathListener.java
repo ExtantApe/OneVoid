@@ -3,7 +3,6 @@ package com.extantape.onevoid.trip;
 import com.extantape.onevoid.Text;
 import com.extantape.onevoid.OneVoidPlugin;
 import java.util.HashSet;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Bukkit;
@@ -25,7 +24,7 @@ import org.bukkit.persistence.PersistentDataType;
 
 /**
  * Deaths in the OneBlock world. In the void, the items go to the void meter. On an island, they drop as normal
- * and last longer. Either way the player respawns outside the OneBlock gate at the Waycave, bed or not.
+ * and last longer. Either way the player respawns on their own island, bed or not (see {@link RespawnChoice}).
  */
 public final class DeathListener implements Listener {
     private final OneVoidPlugin plugin;
@@ -95,42 +94,41 @@ public final class DeathListener implements Listener {
         return at.getWorld() != null && at.getWorld().equals(landing.getWorld()) && at.distanceSquared(landing) <= 1.0;
     }
 
-    /** Respawn outside the OneBlock gate, even with a bed or anchor set. Runs after OneBlock's own handler. */
+    /**
+     * Respawn on the player's own island, even with a bed or anchor set (D431, 2026-12-04). Runs after OneBlock's own
+     * handler. Respawning at the Waycave made a death loop on a real server (2026-12-03): Multiverse-Inventories put
+     * the respawned player on the step into the OneBlock gate, and walking back in put them at their last OneBlock
+     * spot, which was where they fell into the void. Staying in the OneBlock world takes Multiverse-Inventories out of it.
+     */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onRespawn(PlayerRespawnEvent e) {
         Player p = e.getPlayer();
         if (!diedHere.remove(p.getUniqueId())) return;
-        Optional<Location> gate = plugin.trips.landing();
-        if (gate.isPresent()) {
-            e.setRespawnLocation(gate.get());
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (!p.isOnline()) return;
-                p.saveData();
-                Text.tell(p, "You're back at the Waycave. Walk through the OneBlock gate to return to your island.");
-            });
-            // Another plugin can still move a player after the respawn (seen once on a real server's rehearsal, not
-            // in this repo's tests). The promise is the gate, so put them there, and say so in the console, so an
-            // admin can find which plugin did it (start Java with -Donevoid.trace=true to log every teleport).
-            Location promised = gate.get().clone();
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!p.isOnline() || atLanding(p.getLocation(), promised)) return;
-                Location at = p.getLocation();
-                // Seen on a real server (2026-11-10): Multiverse-Inventories with apply-last-location-for-all-teleports
-                // put respawned players back on their last spot in the station, the step into the OneBlock gate.
-                plugin.getLogger().warning("Something moved " + p.getName() + " away from the Waycave's OneBlock gate after their respawn (to "
-                        + at.getWorld().getName() + " " + at.getBlockX() + ", " + at.getBlockY() + ", " + at.getBlockZ() + "). Putting them back, as OneVoid promised."
-                        + " Multiverse-Inventories' apply-last-location-for-all-teleports does this; -Donevoid.trace=true shows any other cause.");
-                p.teleportAsync(promised, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN);
-            }, 10L);
-        } else {
-            // Waycave can't say where its gate is. Respawning on the island at least keeps OneBlock's inventory
-            // in the OneBlock world. The player is told, rather than left wondering.
-            int island = plugin.bridge.islandOf(p.getUniqueId());
-            if (island >= 0) e.setRespawnLocation(plugin.bridge.oneBlock(island).add(0.5, 1.2, 0.5));
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (p.isOnline()) Text.warn(p, "The Waycave isn't answering, so you're back on your island instead.");
-            });
-        }
+        RespawnChoice.Choice<Location> home = plugin.trips.home(p);
+        e.setRespawnLocation(home.where());
+        if (home.kind() == RespawnChoice.Kind.WORLD_SPAWN)
+            plugin.getLogger().warning(p.getName() + " died in OneBlock, and neither their island nor the Waycave's gate was safe, "
+                    + "so they respawned at the main world's spawn. Check that Waycave gives a landing and that OneBlock is set up.");
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline()) return;
+            p.setFallDistance(0);
+            p.saveData();
+            plugin.trips.tellWhere(p, home.kind(), "");
+        });
+        // Another plugin can still move a player after the respawn (seen on real servers, not in this repo's tests).
+        // Put them back where OneVoid chose, and say so in the console, so an admin can find which plugin did it
+        // (start Java with -Donevoid.trace=true to log every teleport). If they were moved over the void, this also
+        // stops a fall.
+        Location promised = home.where().clone();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline() || p.isDead() || atLanding(p.getLocation(), promised)) return;
+            Location at = p.getLocation();
+            plugin.getLogger().warning("Something moved " + p.getName() + " away from where OneVoid respawned them (" + Trips.describe(home.kind())
+                    + ") to " + at.getWorld().getName() + " " + at.getBlockX() + ", " + at.getBlockY() + ", " + at.getBlockZ() + ". Putting them back."
+                    + " Multiverse-Inventories' apply-last-location-for-all-teleports can do this; -Donevoid.trace=true shows any other cause.");
+            p.setFallDistance(0);
+            p.teleportAsync(promised, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN);
+        }, 10L);
     }
 
     /** Items in the OneBlock world last {@code item-life-minutes}: each despawn is refused until then. */
