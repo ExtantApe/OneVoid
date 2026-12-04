@@ -148,6 +148,15 @@ function uuidInts(u) {
 }
 
 /** How many item entities are within r of a spot in the OneBlock world, and how many items they hold. */
+/** Waits until the bot's own inventory shows the item: a toss straight after a /give can find the hand still empty. */
+async function holds(b, name, timeout = 5000) {
+  const end = Date.now() + timeout
+  while (count(b, name) === 0) {
+    if (Date.now() > end) throw new Error(`${b.username} never received ${name}`)
+    await sleep(100)
+  }
+}
+
 async function itemsNear(x, y, z, r) {
   const m = await s.run(`execute in minecraft:oneblock if entity @e[type=item,x=${x},y=${y},z=${z},distance=..${r}]`, /Test (passed|failed).*/)
   console.log('   itemsNear:', m[0])
@@ -525,6 +534,7 @@ const tests = {
     await s.run('give Birch golden_apple 1', /Gave/)
     await s.run('execute in minecraft:oneblock run tp Birch Ash', /Teleported/)
     await sleep(800)
+    await holds(b, 'golden_apple')
     await b.look(0, -Math.PI / 2, true)
     await b.toss(b.registry.itemsByName.golden_apple.id, null, 1)
     // The bell is close by: as a spectator the owner can't take their own apple back while the visitor stands on it.
@@ -541,6 +551,7 @@ const tests = {
     await s.run('give Ash golden_apple 1', /Gave/)
     await sleep(800)
     const mine = goldApples()
+    await holds(a, 'golden_apple')
     await a.look(0, -Math.PI / 2, true)
     await a.toss(a.registry.itemsByName.golden_apple.id, null, 1)
     await sleep(1500)
