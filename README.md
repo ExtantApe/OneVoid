@@ -28,9 +28,24 @@ Powers run in real time, survive a restart, and say when they end.
 
 **Kids.** Travel and teams only ever connect two players who are both online and share a circle. If there are no circles, or a check can't be made, the answer is no. Island data stays on the server, and nothing about players is sent anywhere.
 
-## Needs
+## Works with
 
-Paper 26.1 or later, Java 25. Waycave 0.8.0 or later and OneBlock 1.6.4 (plugin name `Oneblock`) are required. Multiverse-Inventories keeps the OneBlock inventory in the OneBlock world. Posse circles are needed for travel and teams.
+**Requires**
+
+Waycave 0.8.0 or later, and OneBlock 1.6.4 (plugin name `Oneblock`).
+
+**Works with**
+
+None of these are needed for OneVoid to work.
+
+- **Posse**: its circle permissions decide who may visit or team up with whom. Travel and teams need it.
+- **Multiverse-Inventories**: keeps the OneBlock inventory in the OneBlock world.
+- **LanternGraves**: OneVoid takes the items of a void death before LanternGraves sees them. Add the OneBlock world to LanternGraves' `disabled-worlds` so other deaths there don't make graves.
+- **Rewild**: is told to keep the OneBlock island chunks, once an admin respects OneVoid with `/rewild plugins`.
+
+**Required by**
+
+Nothing requires it.
 
 ## Install
 
