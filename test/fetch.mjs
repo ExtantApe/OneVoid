@@ -44,7 +44,7 @@ async function modrinth(project, versionNumber, as) {
 }
 
 const out = {
-  paper: { '26.2': await paper('26.2'), '26.3': await paper('26.3') },
+  paper: { '26.1.2': await paper('26.1.2'), '26.2': await paper('26.2'), '26.3': await paper('26.3') },
   plugins: [
     await modrinth('gMMDcC2d', '1.6.4', 'OneBlock-1.6.4.jar'),
     await modrinth('multiverse-core', '5.8.2', 'Multiverse-Core-5.8.2.jar'),
