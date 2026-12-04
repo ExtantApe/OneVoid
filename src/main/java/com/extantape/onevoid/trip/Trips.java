@@ -31,6 +31,32 @@ public final class Trips {
         return service.landing(w.getName());
     }
 
+    /**
+     * Where a player is put on their own island: on top of their one block, as OneBlock's own join does. Empty when
+     * they have no island, or when the one block isn't solid right now, so nobody is ever put above the void.
+     */
+    public Optional<Location> islandSpot(java.util.UUID player) {
+        if (plugin.bridge.world() == null) return Optional.empty();
+        int island = plugin.bridge.islandOf(player);
+        if (island < 0) return Optional.empty();
+        Location block = plugin.bridge.oneBlock(island);
+        return spotAbove(block, block.getWorld() != null && block.getBlock().getType().isSolid());
+    }
+
+    /**
+     * Standing on top of a block, in the middle, 0.2 above it as a respawn leaves a player. Empty when the block has no
+     * world or isn't solid, so a missing one block never sends anyone to stand on air.
+     */
+    static Optional<Location> spotAbove(Location block, boolean solid) {
+        if (block == null || block.getWorld() == null || !solid) return Optional.empty();
+        return Optional.of(block.clone().add(0.5, 1.2, 0.5));
+    }
+
+    /** Below the world's lowest block: nothing there can ever catch a fall. */
+    public static boolean belowFloor(double y, int minHeight) {
+        return y < minHeight;
+    }
+
     /** Through the OneBlock gate. First time: a new island. After that: back where they rang the bell. */
     public void enter(Player p) {
         World w = plugin.bridge.world();

@@ -25,7 +25,7 @@ import org.bukkit.persistence.PersistentDataType;
 
 /**
  * Deaths in the OneBlock world. In the void, the items go to the void meter. On an island, they drop as normal
- * and last longer. Either way the player respawns outside the OneBlock gate at the Waycave, bed or not.
+ * and last longer. Either way the player respawns on their own island, bed or not (D431).
  */
 public final class DeathListener implements Listener {
     private final OneVoidPlugin plugin;
@@ -88,48 +88,73 @@ public final class DeathListener implements Listener {
     }
 
     /**
-     * Within a block of the landing, in its world: where a respawn should leave them. Not more: the step into the
-     * OneBlock gate is only about two blocks from the landing.
+     * Within a block and a half of where the respawn should leave them, in the same world. A respawn puts them 0.2
+     * above the block, and they settle onto it.
      */
-    static boolean atLanding(Location at, Location landing) {
-        return at.getWorld() != null && at.getWorld().equals(landing.getWorld()) && at.distanceSquared(landing) <= 1.0;
+    static boolean near(Location at, Location target) {
+        return at.getWorld() != null && at.getWorld().equals(target.getWorld()) && at.distanceSquared(target) <= 2.25;
     }
 
-    /** Respawn outside the OneBlock gate, even with a bed or anchor set. Runs after OneBlock's own handler. */
+    /** Where a OneBlock death respawns. */
+    enum RespawnAt { ISLAND, WAYCAVE, SERVER_DEFAULT }
+
+    /**
+     * The order a OneBlock death's respawn is chosen in (D431): the player's own island when its one block is there to
+     * stand on, otherwise the Waycave's landing, otherwise the server's own respawn with a console line. A bed or
+     * respawn anchor never comes into it, and nothing here can pick a spot above the void.
+     */
+    static RespawnAt pick(boolean islandReady, boolean waycaveAnswers) {
+        if (islandReady) return RespawnAt.ISLAND;
+        return waycaveAnswers ? RespawnAt.WAYCAVE : RespawnAt.SERVER_DEFAULT;
+    }
+
+    /**
+     * D431 (owner, 2026-12-03): every death in the OneBlock world respawns the player on their own island, on top of
+     * their one block, bed or not. The way bell is the only way out to the Waycave. Runs after OneBlock's own handler.
+     * Staying in the OneBlock world also means Multiverse-Inventories has no world change to act on, so it can't put
+     * them back on the step into the gate, or later back at the spot where they died.
+     */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onRespawn(PlayerRespawnEvent e) {
         Player p = e.getPlayer();
         if (!diedHere.remove(p.getUniqueId())) return;
-        Optional<Location> gate = plugin.trips.landing();
-        if (gate.isPresent()) {
-            e.setRespawnLocation(gate.get());
+        Optional<Location> home = plugin.trips.islandSpot(p.getUniqueId());
+        Optional<Location> gate = home.isPresent() ? Optional.empty() : plugin.trips.landing();
+        RespawnAt where = pick(home.isPresent(), gate.isPresent());
+        if (where == RespawnAt.ISLAND) {
+            e.setRespawnLocation(home.get());
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!p.isOnline()) return;
                 p.saveData();
-                Text.tell(p, "You're back at the Waycave. Walk through the OneBlock gate to return to your island.");
+                Text.tell(p, "You're back on your island. Ring your <aqua>way bell</aqua> " + plugin.settings.rings
+                        + " times when you want to go to the Waycave.");
             });
-            // Another plugin can still move a player after the respawn (seen once on a real server's rehearsal, not
-            // in this repo's tests). The promise is the gate, so put them there, and say so in the console, so an
-            // admin can find which plugin did it (start Java with -Donevoid.trace=true to log every teleport).
-            Location promised = gate.get().clone();
+            // Another plugin can still move a player after the respawn. The promise is their island, so put them
+            // back there and say so in the console, so an admin can find which plugin did it.
+            Location promised = home.get().clone();
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!p.isOnline() || atLanding(p.getLocation(), promised)) return;
+                if (!p.isOnline() || near(p.getLocation(), promised)) return;
                 Location at = p.getLocation();
-                // Seen on a real server (2026-11-10): Multiverse-Inventories with apply-last-location-for-all-teleports
-                // put respawned players back on their last spot in the station, the step into the OneBlock gate.
-                plugin.getLogger().warning("Something moved " + p.getName() + " away from the Waycave's OneBlock gate after their respawn (to "
+                plugin.getLogger().warning("Something moved " + p.getName() + " away from their island after their respawn (to "
                         + at.getWorld().getName() + " " + at.getBlockX() + ", " + at.getBlockY() + ", " + at.getBlockZ() + "). Putting them back, as OneVoid promised."
-                        + " Multiverse-Inventories' apply-last-location-for-all-teleports does this; -Donevoid.trace=true shows any other cause.");
+                        + " Start the server with -Donevoid.trace=true to see which plugin did it.");
+                p.setFallDistance(0);
                 p.teleportAsync(promised, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN);
             }, 10L);
-        } else {
-            // Waycave can't say where its gate is. Respawning on the island at least keeps OneBlock's inventory
-            // in the OneBlock world. The player is told, rather than left wondering.
-            int island = plugin.bridge.islandOf(p.getUniqueId());
-            if (island >= 0) e.setRespawnLocation(plugin.bridge.oneBlock(island).add(0.5, 1.2, 0.5));
+            return;
+        }
+        // No island to stand on: they have none (an admin passing through), or their one block isn't there right now.
+        // Never respawn them above the void. The Waycave is the next safe place; if it can't answer, the server's own
+        // respawn stands and the console says so.
+        if (where == RespawnAt.WAYCAVE) {
+            e.setRespawnLocation(gate.get());
             Bukkit.getScheduler().runTask(plugin, () -> {
-                if (p.isOnline()) Text.warn(p, "The Waycave isn't answering, so you're back on your island instead.");
+                if (p.isOnline()) Text.warn(p, "Your island isn't ready to stand on, so you're at the Waycave. "
+                        + "Walk through the OneBlock gate to go back, and tell an admin if it keeps happening.");
             });
+        } else {
+            plugin.getLogger().warning(p.getName() + " died in the OneBlock world, but has no island to stand on and the Waycave"
+                    + " gave no landing spot. The server's own respawn was used.");
         }
     }
 

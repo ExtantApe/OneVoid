@@ -16,6 +16,7 @@ import com.extantape.onevoid.store.PlayerData;
 import com.extantape.onevoid.store.PlayerStore;
 import com.extantape.onevoid.trip.DeathListener;
 import com.extantape.onevoid.trip.Trips;
+import com.extantape.onevoid.trip.VoidGuard;
 import com.extantape.waycave.WaycaveHandOverEvent;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.ArrayList;
@@ -67,7 +68,7 @@ public final class OneVoidPlugin extends JavaPlugin implements Listener {
 
         var pm = getServer().getPluginManager();
         for (Listener l : List.of(this, deaths, bellListener, guard, powers, new ThrowListener(this),
-                new MenuListener(), new CommandGuard()))
+                new MenuListener(), new CommandGuard(), new VoidGuard(this)))
             pm.registerEvents(l, this);
 
         if (getConfig().getBoolean("rewild.keep-islands", true)) {
@@ -115,7 +116,7 @@ public final class OneVoidPlugin extends JavaPlugin implements Listener {
         List<String> out = new ArrayList<>(bridge.conflicts());
         World w = bridge.world();
         if (trips.landing().isEmpty())
-            out.add("Waycave gives no landing spot for the OneBlock world yet. Bell trips and respawns can't reach "
+            out.add("Waycave gives no landing spot for the OneBlock world yet. Bell trips can't reach "
                     + "the station until it does. Is its OneBlock gate set up with hand-over: true?");
         Plugin graves = Bukkit.getPluginManager().getPlugin("LanternGraves");
         if (graves != null && graves.isEnabled() && w != null
