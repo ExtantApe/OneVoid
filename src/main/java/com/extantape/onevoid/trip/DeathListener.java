@@ -95,6 +95,19 @@ public final class DeathListener implements Listener {
         return at.getWorld() != null && at.getWorld().equals(target.getWorld()) && at.distanceSquared(target) <= 2.25;
     }
 
+    /** Where a OneBlock death respawns. */
+    enum RespawnAt { ISLAND, WAYCAVE, SERVER_DEFAULT }
+
+    /**
+     * The order a OneBlock death's respawn is chosen in (D431): the player's own island when its one block is there to
+     * stand on, otherwise the Waycave's landing, otherwise the server's own respawn with a console line. A bed or
+     * respawn anchor never comes into it, and nothing here can pick a spot above the void.
+     */
+    static RespawnAt pick(boolean islandReady, boolean waycaveAnswers) {
+        if (islandReady) return RespawnAt.ISLAND;
+        return waycaveAnswers ? RespawnAt.WAYCAVE : RespawnAt.SERVER_DEFAULT;
+    }
+
     /**
      * D431 (owner, 2026-12-03): every death in the OneBlock world respawns the player on their own island, on top of
      * their one block, bed or not. The way bell is the only way out to the Waycave. Runs after OneBlock's own handler.
@@ -106,7 +119,9 @@ public final class DeathListener implements Listener {
         Player p = e.getPlayer();
         if (!diedHere.remove(p.getUniqueId())) return;
         Optional<Location> home = plugin.trips.islandSpot(p.getUniqueId());
-        if (home.isPresent()) {
+        Optional<Location> gate = home.isPresent() ? Optional.empty() : plugin.trips.landing();
+        RespawnAt where = pick(home.isPresent(), gate.isPresent());
+        if (where == RespawnAt.ISLAND) {
             e.setRespawnLocation(home.get());
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!p.isOnline()) return;
@@ -131,8 +146,7 @@ public final class DeathListener implements Listener {
         // No island to stand on: they have none (an admin passing through), or their one block isn't there right now.
         // Never respawn them above the void. The Waycave is the next safe place; if it can't answer, the server's own
         // respawn stands and the console says so.
-        Optional<Location> gate = plugin.trips.landing();
-        if (gate.isPresent()) {
+        if (where == RespawnAt.WAYCAVE) {
             e.setRespawnLocation(gate.get());
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (p.isOnline()) Text.warn(p, "Your island isn't ready to stand on, so you're at the Waycave. "

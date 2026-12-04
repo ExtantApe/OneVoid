@@ -40,8 +40,16 @@ public final class Trips {
         int island = plugin.bridge.islandOf(player);
         if (island < 0) return Optional.empty();
         Location block = plugin.bridge.oneBlock(island);
-        if (block.getWorld() == null || !block.getBlock().getType().isSolid()) return Optional.empty();
-        return Optional.of(block.add(0.5, 1.2, 0.5));
+        return spotAbove(block, block.getWorld() != null && block.getBlock().getType().isSolid());
+    }
+
+    /**
+     * Standing on top of a block, in the middle, 0.2 above it as a respawn leaves a player. Empty when the block has no
+     * world or isn't solid, so a missing one block never sends anyone to stand on air.
+     */
+    static Optional<Location> spotAbove(Location block, boolean solid) {
+        if (block == null || block.getWorld() == null || !solid) return Optional.empty();
+        return Optional.of(block.clone().add(0.5, 1.2, 0.5));
     }
 
     /** Below the world's lowest block: nothing there can ever catch a fall. */

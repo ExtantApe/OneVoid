@@ -873,6 +873,65 @@ const tests = {
     a.quit(); await sleep(1000)
   },
 
+  /**
+   * K1029: the loop seen live was five deaths in a row. With Multiverse-Inventories set up as on the real server, die
+   * five times running (void, void, a plain kill, void, void), and after each: one death only, respawned on the island,
+   * still alive a few seconds later. Between deaths the bell goes out and the gate comes back in, which is the path that
+   * looped before, and that trip must land on the island too, with no death.
+   */
+  async deathsInARow() {
+    const a = await bot('Ash')
+    await home(a)
+    await platform(true)
+    const bell = await bellOf('Ash')
+    await s.run('execute in minecraft:oneblock run setblock 2 100 0 minecraft:stone', /Changed|Could not/)
+    const cfg = s.path('plugins/Multiverse-Inventories/config.yml')
+    const original = readFileSync(cfg, 'utf8')
+    const live = original.replace(/apply-last-location-for-all-teleports: false/, 'apply-last-location-for-all-teleports: true')
+      .replace(/active-optional-shares:[^\n]*\n(?:\s*- [^\n]*\n)*/, 'active-optional-shares:\n  - last_location\n')
+    if (!/apply-last-location-for-all-teleports: true/.test(live) || !/- last_location/.test(live)) throw new Error('Multiverse-Inventories config has changed shape:\n' + original.slice(0, 1500))
+    writeFileSync(cfg, live)
+    await s.run('mvinv reload', /[Rr]eload/)
+    await sleep(1000)
+    const deaths = log => (log.match(new RegExp(diedLine('Ash').source, 'g')) ?? []).length
+    let kept = 0, tripsOk = 0
+    try {
+      for (const [i, how] of ['void', 'void', 'kill', 'void', 'void'].entries()) {
+        const n = i + 1
+        await s.run('clear Ash', /Removed|No items/)
+        await s.run('execute in minecraft:oneblock run tp Ash 2.5 101 0.5 90 0', /Teleported/)
+        await sleep(1000)
+        let mark = s.mark()
+        if (how === 'void') await s.run('execute in minecraft:oneblock run tp Ash 0.5 -75 0.5', /Teleported/)
+        else await s.run('kill Ash', /Killed/)
+        await sleep(5000)
+        let w = await where('Ash')
+        const once = deaths(s.since(mark)) === 1
+        if (onIsland(w) && once) kept++
+        else check(`deaths in a row: death ${n} (${how}) respawned on the island, once`, false, `${JSON.stringify(w)} deaths=${deaths(s.since(mark))}`)
+        // Out by the bell and back in by the gate: the trip that looped on the real server.
+        await s.run('execute in minecraft:oneblock run tp Ash 2.5 101 0.5 90 0', /Teleported/)
+        await sleep(1500)
+        mark = s.mark()
+        await ring(a, bell, 3)
+        await sleep(3000)
+        const out = await where('Ash')
+        await gate('Ash')
+        await sleep(4000)
+        w = await where('Ash')
+        const safe = w.dim === 'minecraft:oneblock' && w.y > 100.5 && w.y < 102.5 && deaths(s.since(mark)) === 0
+        if (out.dim === LANDING.dim && safe) tripsOk++
+        else check(`deaths in a row: after death ${n}, bell out and gate in land on the island, alive`, false, `out=${JSON.stringify(out)} back=${JSON.stringify(w)} deaths=${deaths(s.since(mark))}`)
+      }
+      check('deaths in a row: five deaths, each respawned on the island exactly once', kept === 5, `${kept}/5`)
+      check('deaths in a row: after each, the bell and the gate bring them back to the island with no further death', tripsOk === 5, `${tripsOk}/5`)
+    } finally {
+      writeFileSync(cfg, original)
+      await s.run('mvinv reload', /[Rr]eload/).catch(() => {})
+    }
+    a.quit(); await sleep(1000)
+  },
+
   /** K1029: a player who logged out while falling, and logs back in below the floor, is put on their island, not left to die. */
   async loginBelowFloor() {
     let a = await bot('Ash')
