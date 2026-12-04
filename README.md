@@ -2,7 +2,7 @@
 
 A OneBlock add-on for Paper. Players walk into OneBlock through the Waycave, ring their island's bell to leave, and get something back for whatever they lose to the void.
 
-**Status:** 0.4.1, for Waycave 0.8.0 and Posse 0.11.1. Deaths now respawn on the player's island. See [Tested](#tested) and docs/releases/v0.4.1.md for what ran; the full 0.4.1 suite hasn't finished a clean run yet. Earlier results: 0.1.1 passed its full bot suite 86/86 on a throwaway Paper 26.2 server; OneBlock 1.6.4, Multiverse-Core 5.8.2, Multiverse-Inventories 5.3.6 and LuckPerms are the tested versions. The bots are 26.1 clients connecting through ViaVersion. On Paper 26.3 it loads, sets up and reports no problems, but no bot could play there: 26.3 disconnects clients that come through ViaVersion ("Invalid move player packet"), even ones standing still. Nothing has been seen in a real game client yet.
+**Status:** 0.4.1, for Waycave 0.8.0 and Posse 0.11.1. Deaths now respawn on the player's island. 0.4.1 passed its bot suite on Paper 26.2 and 26.1.2 apart from one travel test that fails on 26.1.2 and is still open (see docs/releases/v0.4.1.md), and its server-only checks on 26.3. Earlier results: 0.1.1 passed its full bot suite 86/86 on a throwaway Paper 26.2 server; OneBlock 1.6.4, Multiverse-Core 5.8.2, Multiverse-Inventories 5.3.6 and LuckPerms are the tested versions. The bots are 26.1 clients connecting through ViaVersion. On Paper 26.3 it loads, sets up and reports no problems, but no bot could play there: 26.3 disconnects clients that come through ViaVersion ("Invalid move player packet"), even ones standing still. Nothing has been seen in a real game client yet.
 
 ## What it does
 
@@ -74,13 +74,14 @@ Players keep OneBlock's `oneblock.join` permission. OneVoid refuses a typed `/ob
 
 ## Tested
 
-0.4.0 ran its full bot suite against the real Waycave 0.8.0 and Posse 0.11.1 jars on Paper 26.2 (90 of 90), and the server-only checks on Paper 26.3 (5 of 5).
+0.4.1 ran its full bot suite against the real Waycave 0.8.0 and Posse 0.11.1 jars on Paper 26.2 (97 of 99, both failures passing on a rerun) and Paper 26.1.2 (98 of 99), and the server-only checks on Paper 26.3 (5 of 5). The 26.1.2 failure is the travel step where an owner tosses an item to a visitor; it failed twice there and is still open.
 
-Bot tests (`test/suite.mjs`) on Paper 26.2, on 127.0.0.1, counting items after each step:
+Bot tests (`test/suite.mjs`) on Paper 26.2 and 26.1.2, on 127.0.0.1, counting items after each step:
 
 - First visit, the bell (one ring, slow rings, hitting it, TNT), the trip out and back, with the same inventory, XP, health and hunger.
 - Island and void deaths: respawn on the island despite a respawn point set elsewhere, drops kept for 25 minutes and gone after 30, and the lobby inventory untouched.
 - After a death: the bell still goes to the Waycave, and the gate brings the player back to their bell spot. With Multiverse-Inventories set up to apply a saved spot in the void, they land on their island instead. A player who logs in below the floor is put on their island.
+- With no island to stand on, or the one block missing, a death or a login below the floor goes to the Waycave, never above the void, and the player is told why.
 - Void deaths and throwing: exact meter values, nothing counted until it's gone, picking items back up, a stack of cobblestone, other players' items.
 - Every reward, ending on time. "The void gives back" both ways: a loss gives nothing and starts the meter again 25% full, and the same gear then comes back on a win. Travel between two kids, an adult never offered a kid's island or the other way round, visitors unable to break blocks, sending visitors home. Teams: an invite from the bell, joining, leaving through the shared bell.
 - `/ob` refused and hidden for players, still there for admins.
