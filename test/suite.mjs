@@ -646,11 +646,13 @@ const tests = {
     // the bell below either way.
     const inOneBlock = (await where('Ash')).dim === 'minecraft:oneblock'
     const lobby = summary(a)
+    // Respawned on the island, Ash can pick the drop up before the crash: then it's in the OneBlock inventory instead.
+    const carried = inOneBlock ? count(a, 'gold_ingot') : 0
     await gate('Ash'); await sleep(1500)
     // Back on the island the bot may land on its own drop and pick it up, so count both: nine gold in all, once.
     const left = await itemsNear(0.5, 101, 0.5, 8)
     const gold = count(a, 'gold_ingot') + (left ? 9 : 0)
-    check('crash after a death: no duplicate, no loss', n === 1 && gold === 9 && (inOneBlock || lobby.diamond === 5), `items on island before: ${n}, after: ${left}, OneBlock inventory: ${JSON.stringify(summary(a))}, ${inOneBlock ? 'back in OneBlock after the restart' : 'lobby: ' + JSON.stringify(lobby)}`)
+    check('crash after a death: no duplicate, no loss', ((n === 1 && carried === 0) || (n === 0 && carried === 9)) && gold === 9 && (inOneBlock || lobby.diamond === 5), `items on island before: ${n}, carried before: ${carried}, after: ${left}, OneBlock inventory: ${JSON.stringify(summary(a))}, ${inOneBlock ? 'back in OneBlock after the restart' : 'lobby: ' + JSON.stringify(lobby)}`)
     await sleep(3000)
     const settled = count(a, 'gold_ingot') + ((await itemsNear(0.5, 101, 0.5, 8)) ? 9 : 0)
     check('crash after a death: still nine gold a few seconds later', settled === 9, `${settled} gold, inventory ${JSON.stringify(summary(a))}`)
@@ -878,6 +880,54 @@ const tests = {
     check('login below the floor: put on their island', onIsland(w), JSON.stringify(w))
     await heard(a, /falling into the void when you left, so you're back on your island/, 3000).then(() => check('login below the floor: told in plain words', true)).catch(e => check('login below the floor: told in plain words', false, e.message))
     check('login below the floor: no death', !diedLine('Ash').test(s.since(mark)))
+    a.quit(); await sleep(1000)
+  },
+
+  /**
+   * The fail-closed branches: with no island to stand on, nobody is put above the void. Fern never walks through the
+   * gate, so has no island; the console puts Fern in the OneBlock world, as an admin could.
+   */
+  async failClosed() {
+    const f = await bot('Fern')
+    await platform(true)
+    await s.run('execute in minecraft:oneblock run tp Fern 4.5 101 4.5', /Teleported/)
+    await sleep(1500)
+    let m = f.chatLog.length
+    await s.run('kill Fern', /Killed/)
+    await sleep(4000)
+    let w = await where('Fern')
+    check('fail closed: a death with no island respawns at the Waycave landing', atLanding(w), JSON.stringify(w))
+    await heard(f, /island isn't ready to stand on, so you're at the Waycave/, 3000, m).then(() => check('fail closed: and says so', true)).catch(e => check('fail closed: and says so', false, e.message))
+    // Logged in below the floor with no island: the Waycave.
+    let mark = s.mark()
+    await s.run('execute in minecraft:oneblock run tp Fern 0.5 -150 0.5', /Teleported/)
+    f.quit()
+    await s.waitFor(/Fern left the game/, 10000, mark)
+    await sleep(1500)
+    const f2 = await bot('Fern')
+    await sleep(2500)
+    w = await where('Fern')
+    check('fail closed: a login below the floor with no island goes to the Waycave', atLanding(w), JSON.stringify(w))
+    await heard(f2, /falling into the void when you left, so you're at the Waycave/, 3000).then(() => check('fail closed: and says so in plain words', true)).catch(e => check('fail closed: and says so in plain words', false, e.message))
+    check('fail closed: no death on that login', !diedLine('Fern').test(s.since(mark)))
+    f2.quit(); await sleep(1000)
+    // Ash's island with its one block missing: not respawned above the void, but at the Waycave.
+    const a = await bot('Ash')
+    await home(a)
+    await platform(true)
+    await s.run('execute in minecraft:oneblock run tp Ash 4.5 101 -3.5', /Teleported/)
+    await sleep(1000)
+    try {
+      await s.run('execute in minecraft:oneblock run setblock 0 100 0 minecraft:air', /Changed|Could not/)
+      m = a.chatLog.length
+      await s.run('kill Ash', /Killed/)
+      await sleep(4000)
+      w = await where('Ash')
+      check('fail closed: with the one block missing, the respawn goes to the Waycave, not above the void', atLanding(w), JSON.stringify(w))
+      await heard(a, /island isn't ready to stand on/, 3000, m).then(() => check('fail closed: and says why', true)).catch(e => check('fail closed: and says why', false, e.message))
+    } finally {
+      await s.run('execute in minecraft:oneblock run setblock 0 100 0 minecraft:grass_block', /Changed|Could not/)
+    }
     a.quit(); await sleep(1000)
   },
 }
