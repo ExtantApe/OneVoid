@@ -77,6 +77,13 @@ What changed: the plugin it depends on, and the package and class names it reads
 - **Fail-closed paths:** an empty or missing `LandingService` was already covered by the stand-in run (`/standin landing off`) and still is. There is no run with Waycave missing, because it is a required dependency and Paper refuses to load OneVoid without it.
 - **Not tested:** Waycave versions after 0.8.0, and a real game client.
 
+## 2026-12-04: five deaths in a row, and the respawn order in unit tests (0.4.1, K1029)
+
+- **Covered, new (bots):** `deathsInARow` repeats the live loop five times with Multiverse-Inventories set up as on the real server: a death (void, void, a plain kill, void, void), then the bell out and the gate back in. Each death must respawn on the island exactly once, and each trip back must land on the island with no further death.
+- **Covered, new (unit):** `RespawnChoiceTest` (7 tests). The order D431 set (island, then the Waycave landing, then the server's own respawn), the spot on top of the one block (centred, 0.2 above it, never below the floor), a missing one block or a block with no world giving no island spot, and what counts as staying near the island after the respawn. The choice and the spot moved into static helpers so they run without a server; behavior is unchanged.
+- **Gaps skipped:** the same as the entry below. Anything with a player on Paper 26.3: it disconnects the bots, so 26.3 gets the server-only checks.
+- **Runs, 2026-12-04, real Waycave 0.8.0 and Posse 0.11.1:** unit 26/26. 26.2 full 100/101. 26.1.2 full 93/98. 26.3 server-only 5/5. Every respawn, void, login-below-the-floor and fail-closed check passed on both 26.2 and 26.1.2, `deathsInARow` included (5/5 deaths and 5/5 trips each time). The failures were all earlier, in code this change doesn't touch. `payouts` (the 1 in 100 win came up, and a bountiful-block count) and `crashes` (counted items left near the island by the tests that failed before it) passed when rerun on 26.1.2. `travelAndTeams` is flaky at the step where the owner's tossed apple is moved to the visitor: no apple is found to move. It failed 5 of 7 runs on this branch across both versions and passed 2. The same test passed 1 of 1 with the code before this change, and the code it exercises didn't change, so it is logged here as a flaky test to fix separately.
+
 ## 2026-12-03: deaths respawn on the island (0.4.1, D431, K1029)
 
 What changed: every OneBlock death respawns on the player's island, and nobody is left below the OneBlock world's floor (a plugin teleport there is sent to the island; a login there is moved to the island).
