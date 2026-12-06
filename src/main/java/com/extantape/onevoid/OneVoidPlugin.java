@@ -121,7 +121,7 @@ public final class OneVoidPlugin extends JavaPlugin implements Listener {
         Plugin graves = Bukkit.getPluginManager().getPlugin("LanternGraves");
         if (graves != null && graves.isEnabled() && w != null
                 && !graves.getConfig().getStringList("disabled-worlds").contains(w.getName()))
-            out.add("Lantern Graves is making graves in the OneBlock world. Add " + w.getName()
+            out.add("LanternGraves is making graves in the OneBlock world. Add " + w.getName()
                     + " to its disabled-worlds, so island deaths drop items as they should.");
         if (!social.circlesExist())
             out.add("No Posse circles exist, so island travel and team invites are off.");

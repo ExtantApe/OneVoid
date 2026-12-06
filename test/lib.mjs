@@ -15,6 +15,9 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms))
 // Set ONEVOID_WAYCAVE_JAR to a real Waycave jar to test against it instead of the stand-in. Bots then walk
 // through the station's real OneBlock gate.
 export const REAL_WAYCAVE = process.env.ONEVOID_WAYCAVE_JAR ?? null
+// Set ONEVOID_LANTERNGRAVES_JAR to a LanternGraves jar to run with it installed (K1071). Without it, the run checks that
+// OneVoid starts and reports no problems with LanternGraves missing.
+export const LANTERNGRAVES = process.env.ONEVOID_LANTERNGRAVES_JAR ?? null
 /** Every bot made by bot(), by name, so helpers that get only a name can walk it through the gate. */
 export const bots = new Map()
 
@@ -59,6 +62,7 @@ export class Server {
     } else copyFileSync(jar(path.join(ROOT, 'test/standin/build/libs'), /^WaycaveStandin.*\.jar$/), this.path('plugins/WaycaveStandin.jar'))
     // Posse 0.11.1, from its GitHub release (see fetch.mjs).
     copyFileSync(path.join(CACHE, 'Posse-0.11.1.jar'), this.path('plugins/Posse.jar'))
+    if (LANTERNGRAVES) copyFileSync(LANTERNGRAVES, this.path('plugins/LanternGraves.jar'))
     for (const p of extraPlugins) copyFileSync(p, this.path('plugins', path.basename(p)))
     writeFileSync(this.path('eula.txt'), 'eula=true\n')
     writeFileSync(this.path('server.properties'), [

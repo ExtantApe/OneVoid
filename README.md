@@ -89,6 +89,8 @@ Players keep OneBlock's `oneblock.join` permission. OneVoid refuses a typed `/ob
 
 ## Tested
 
+Unreleased (K1071): LanternGraves is now declared in `paper-plugin.yml` as optional and loading first. With LanternGraves 0.4.0 installed, the server-only checks on Paper 26.3, 26.2 and 26.1.2 (6 of 6 each) saw it start before OneVoid and `/onevoid status` warn that it makes graves in the OneBlock world. Without it, the full bot suite on 26.2 (114 of 114, with the Waycave stand-in) and the server-only checks on 26.3 and 26.1.2 (6 of 6 each) passed. The death tests weren't run with LanternGraves installed.
+
 0.4.1 ran its full bot suite against the real Waycave 0.8.0 and Posse 0.11.1 jars on 2026-12-04: Paper 26.2 100 of 101 and Paper 26.1.2 93 of 98, with every respawn check passing on both, and the server-only checks on Paper 26.3 (5 of 5). The failures were in payouts, crash and travel tests this release doesn't change. Payouts and crashes passed on a rerun. The travel test is flaky at the step where the owner tosses an apple, and passed 2 of 7 runs.
 
 Bot tests (`test/suite.mjs`) on Paper 26.2 and 26.1.2, on 127.0.0.1, counting items after each step:
