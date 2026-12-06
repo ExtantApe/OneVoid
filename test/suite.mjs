@@ -1,7 +1,7 @@
 // OneVoid acceptance suite. Usage: node suite.mjs <26.2|26.3> [test names...]
 // Runs on a fresh throwaway server on 127.0.0.1:25621, which is deleted afterwards.
 import { writeFileSync, readFileSync, existsSync } from 'node:fs'
-import { Server, bot, bots, heard, count, summary, sleep, REAL_WAYCAVE } from './lib.mjs'
+import { Server, bot, bots, heard, count, summary, sleep, REAL_WAYCAVE, LANTERNGRAVES } from './lib.mjs'
 
 const version = process.argv[2] ?? '26.2'
 const only = process.argv.slice(3)
@@ -225,16 +225,22 @@ const tests = {
   /** Server-only checks, for versions bots can't stay connected to (26.3 through ViaVersion). */
   async serverOnly() {
     check('server: OneVoid enabled', /Enabling OneVoid v/.test(s.log) && !/Error occurred while enabling OneVoid/.test(s.log))
+    // K1071: LanternGraves is optional and declared load BEFORE, so with it installed it starts first.
+    const lines = s.log.split('\n'), at = re => lines.findIndex(l => re.test(l))
+    if (LANTERNGRAVES) check('server: LanternGraves is enabled before OneVoid', at(/Enabling LanternGraves v/) >= 0 && at(/Enabling LanternGraves v/) < at(/Enabling OneVoid v/))
+    else check('server: OneVoid starts without LanternGraves', at(/Enabling LanternGraves/) < 0 && at(/Enabling OneVoid v/) >= 0)
     await sleep(12000) // OneBlock loads its world a few seconds after startup
     const m = s.mark(); s.cmd('onevoid status'); await sleep(2000)
     const out = s.since(m)
     check('server: OneBlock world found and Waycave landing ready', /OneBlock world: oneblock/.test(out) && /Waycave landing: ready/.test(out), out.split('\n').filter(l => / - /.test(l)).join(' / '))
-    check('server: no problems reported', /No problems found/.test(out))
+    // With LanternGraves making graves in the OneBlock world, that's the one problem; without it, there are none.
+    if (LANTERNGRAVES) check('server: warns that LanternGraves makes graves in the OneBlock world', /LanternGraves is making graves in the OneBlock world/.test(out), out.split('\n').filter(l => / - /.test(l)).join(' / '))
+    else check('server: no problems reported', /No problems found/.test(out))
     if (!REAL_WAYCAVE) {
       const r = await s.run('standin gate Nobody oneblock', /no such player|handled=/)
       check('server: hand-over command path loads', !!r)
     } else check('server: the real Waycave made the OneBlock gate', !!GATE, JSON.stringify(GATE))
-    const startup = s.log.split('\n').filter(l => /\[OneVoid\]/.test(l) && /WARN/.test(l))
+    const startup = s.log.split('\n').filter(l => /\[OneVoid\]/.test(l) && /WARN/.test(l) && !(LANTERNGRAVES && /LanternGraves is making graves/.test(l)))
     check('server: no startup warnings once set up', startup.length === 0, startup.join(' / '))
   },
 

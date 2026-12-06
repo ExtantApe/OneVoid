@@ -21,6 +21,11 @@ dependencies:
     Posse:
       load: BEFORE
       required: false
+    # Optional. Read by name only, for the startup warning when it makes graves in the OneBlock world.
+    LanternGraves:
+      load: BEFORE
+      required: false
+      join-classpath: false
 permissions:
   onevoid.use:
     description: Use /onevoid to see the void meter and choose rewards. The way bell needs no permission.

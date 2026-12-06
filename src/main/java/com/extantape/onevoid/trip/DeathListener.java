@@ -51,7 +51,7 @@ public final class DeathListener implements Listener {
                 || p.getLocation().getY() < p.getWorld().getMinHeight();
     }
 
-    /** Runs before Lantern Graves (HIGHEST), so a void death's items are never also put in a grave. */
+    /** Runs before LanternGraves (HIGHEST), so a void death's items are never also put in a grave. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent e) {
         Player p = e.getEntity();
