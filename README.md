@@ -125,4 +125,6 @@ The jar is `build/libs/OneVoid-0.4.1.jar`. To run the bot tests: `cd test && npm
 
 ## License
 
-MIT. See `LICENSE`. OneBlock is MrMarL's, also MIT. OneVoid calls it but includes none of its code.
+GPL 3.0 only (GPL-3.0-only). Copyright (C) 2026 EXTANT APE. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Releases before this change were MIT and stay MIT.
+
+OneBlock is MrMarL's, under the MIT License. OneVoid calls it but includes none of its code.

@@ -57,4 +57,5 @@ tasks.test {
 tasks.jar {
     archiveBaseName.set("OneVoid")
     from("LICENSE")
+    from("NOTICE")
 }
