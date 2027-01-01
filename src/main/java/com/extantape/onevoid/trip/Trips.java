@@ -102,7 +102,7 @@ public final class Trips {
     public void leave(Player p, int island) {
         Optional<Location> dest = landing();
         if (dest.isEmpty()) {
-            Text.warn(p, "Waycave isn't ready. Try again or tell an admin.");
+            Text.warn(p, "Waycave not ready. Nothing changed. Retry or tell an admin.");
             return;
         }
         PlayerData d = plugin.store.get(p.getUniqueId());
@@ -120,7 +120,7 @@ public final class Trips {
             // would bring those items back on the ground as well: a duplicate.
             World ob = plugin.bridge.world();
             if (plugin.settings.saveWorld && ob != null) ob.save();
-            Text.tell(p, "Use the OneBlock gate to go back.");
+            Text.tell(p, "The OneBlock gate takes you back, as you left it.");
         });
     }
 

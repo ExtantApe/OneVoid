@@ -150,7 +150,7 @@ public final class Rewards {
             // Nothing to give back (the gear went back last time). Keep the meter full and offer again.
             rollOffer(d);
             plugin.store.save(d);
-            Text.tell(p, "No gear to return yet. Pick again.");
+            Text.tell(p, "No gear to give back yet; meter still full. Pick again.");
             openMenu(p);
             return;
         }
