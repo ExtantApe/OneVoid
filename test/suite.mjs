@@ -257,7 +257,7 @@ const tests = {
     const bell = await bellOf('Ash')
     check('first visit: way bell placed', bell && await isBlock(bell.x, bell.y, bell.z, 'minecraft:bell'), JSON.stringify(bell))
     check('first visit: lobby items stayed behind', lobbyBefore.diamond === 5)
-    await heard(a, /This is your island/, 5000).then(() => check('first visit: welcome message', true)).catch(e => check('first visit: welcome message', false, e.message))
+    await heard(a, /Your island!/, 5000).then(() => check('first visit: welcome message', true)).catch(e => check('first visit: welcome message', false, e.message))
     a.quit(); await sleep(1000)
   },
 
@@ -316,7 +316,7 @@ const tests = {
     const after = meterOf(a)
     const gain = after - before
     check('void death: meter charged by the agreed values (14 + 16 + about 0.2)', gain > 30 && gain < 30.5, gain.toFixed(3))
-    await heard(a, /The void took what you carried/, 3000, m).then(() => check('void death: told it counted', true)).catch(e => check('void death: told it counted', false, e.message))
+    await heard(a, /Void took your load/, 3000, m).then(() => check('void death: told it counted', true)).catch(e => check('void death: told it counted', false, e.message))
     const w = await where('Ash')
     check('void death: respawned on their island, not at the Waycave', onIsland(w), JSON.stringify(w))
     await heard(a, /back on your island/, 3000, m).then(() => check('void death: told they\'re back on their island', true)).catch(e => check('void death: told they\'re back on their island', false, e.message))
@@ -394,7 +394,7 @@ const tests = {
     const before = await where('Ash')
     const m = a.chatLog.length
     a.chat('/ob j')
-    await heard(a, /OneBlock has no commands here/, 5000, m).then(() => check('commands: players are told /ob isn\'t a command here', true)).catch(e => check('commands: players are told /ob isn\'t a command here', false, e.message))
+    await heard(a, /No commands here/, 5000, m).then(() => check('commands: players are told /ob isn\'t a command here', true)).catch(e => check('commands: players are told /ob isn\'t a command here', false, e.message))
     a.chat('/oneblock:oneblock visit Birch')
     await sleep(1500)
     const after = await where('Ash')
@@ -406,7 +406,7 @@ const tests = {
     const m2 = a.chatLog.length
     a.chat('/ob help')
     await sleep(1500)
-    check('commands: an admin can still use /ob', !a.chatLog.slice(m2).some(l => /no commands here/.test(l)), a.chatLog.slice(m2).join(' | ').slice(0, 200))
+    check('commands: an admin can still use /ob', !a.chatLog.slice(m2).some(l => /No commands here/.test(l)), a.chatLog.slice(m2).join(' | ').slice(0, 200))
     await s.run('lp user Ash permission unset onevoid.oneblock-commands', /Unset|does not have/)
     a.quit(); await sleep(1000)
   },
@@ -477,7 +477,7 @@ const tests = {
     await s.run('onevoid meter Ash 0', /meter is now/)
     const lossBefore = count(a)
     await takeReward(a, 'void-gives-back')
-    const lost = a.chatLog.some(l => /Not this time/.test(l))
+    const lost = a.chatLog.some(l => /Void kept your gear/.test(l))
     if (!lost) check('payouts: "not this time" (the 1 in 100 win came up; run it again)', false)
     else {
       check('payouts: "not this time" says so and gives nothing', count(a) === lossBefore, `${count(a) - lossBefore} items`)

@@ -150,7 +150,7 @@ public final class Rewards {
             // Nothing to give back (the gear went back last time). Keep the meter full and offer again.
             rollOffer(d);
             plugin.store.save(d);
-            Text.tell(p, "The void has none of your weapons or armour to give back yet, so your meter is still full. Pick again.");
+            Text.tell(p, "No gear to return yet. Pick again.");
             openMenu(p);
             return;
         }
@@ -189,8 +189,7 @@ public final class Rewards {
         boolean won = random.nextInt(s.givesBackOneIn) == 0;
         if (!won) {
             d.meter.points += s.full * s.consolationPercent / 100.0;
-            Text.tell(p, "Not this time: the void kept your gear. Your meter starts again <aqua>" + s.consolationPercent
-                    + "% full</aqua>, and the gear is still there for another try.");
+            Text.tell(p, "Void kept your gear, ready for another try. Meter: <aqua>" + s.consolationPercent + "%</aqua>.");
             return;
         }
         List<String> pool = new ArrayList<>(d.pool);

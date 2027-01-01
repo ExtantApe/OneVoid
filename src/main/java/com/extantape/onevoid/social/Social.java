@@ -158,8 +158,7 @@ public final class Social {
         }
         p.teleportAsync(one.add(0.5, 1.2, 0.5), TeleportCause.PLUGIN).thenAccept(ok -> {
             if (!ok) return;
-            Text.tell(p, "You're visiting <aqua>" + owner.getName() + "</aqua>'s island. You can look around, but not "
-                    + "change anything. Sneak and ring any way bell to go home.");
+            Text.tell(p, "Visiting <aqua>" + owner.getName() + "</aqua>: look only. Sneak-ring to go home.");
             if (owner.isOnline()) Text.tell(owner, "<aqua>" + p.getName() + "</aqua> is visiting your island. Sneak and "
                     + "ring your way bell to send visitors home.");
         });
@@ -221,11 +220,11 @@ public final class Social {
                 System.currentTimeMillis() + plugin.settings.inviteSeconds * 1000L));
         Text.tell(owner, "Invite sent to <aqua>" + invitee.getName() + "</aqua>. It lasts " + plugin.settings.inviteSeconds + " seconds.");
         invitee.sendMessage(Text.mm("<dark_aqua>OneVoid:</dark_aqua> <aqua>" + owner.getName() + "</aqua> <white>invites you "
-                        + "to share their OneBlock island.</white> ")
+                        + "to share their island.</white> ")
                 .append(Text.mm("<green><underlined>[Join]</underlined></green>")
                         .clickEvent(ClickEvent.runCommand("/onevoid team accept " + owner.getName())))
                 .append(Text.mm(" "))
-                .append(Text.mm("<gray><underlined>[No thanks]</underlined></gray>")
+                .append(Text.mm("<gray><underlined>[No]</underlined></gray>")
                         .clickEvent(ClickEvent.runCommand("/onevoid team decline"))));
     }
 
@@ -254,9 +253,9 @@ public final class Social {
         int own = plugin.bridge.islandOf(p.getUniqueId());
         if (own >= 0 && !confirmed) {
             boolean teammates = plugin.bridge.members(own).size() > 1;
-            p.sendMessage(Text.mm("<dark_aqua>OneVoid:</dark_aqua> <yellow>Joining means leaving your own island for good. "
-                            + (teammates ? "Your teammates keep it." : "Its blocks stay, but you won't be able to go back to it.")
-                            + " Your OneBlock inventory comes with you.</yellow> ")
+            p.sendMessage(Text.mm("<dark_aqua>OneVoid:</dark_aqua> <yellow>Join for good? You can never return to your island. "
+                            + (teammates ? "Teammates keep it; your inventory comes." : "Its blocks stay; your inventory comes.")
+                            + "</yellow> ")
                     .append(Text.mm("<green><underlined>[Yes, join]</underlined></green>")
                             .clickEvent(ClickEvent.runCommand("/onevoid team accept " + owner.getName() + " confirm")))
                     .append(Text.mm(" "))

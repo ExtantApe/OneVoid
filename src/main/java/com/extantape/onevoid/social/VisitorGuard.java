@@ -47,7 +47,7 @@ public final class VisitorGuard implements Listener {
         Long last = lastNotice.get(p.getUniqueId());
         if (last != null && now - last < 3000) return;
         lastNotice.put(p.getUniqueId(), now);
-        Text.tell(p, "You're visiting this island. You can look around, but only its own players can change things here.");
+        Text.tell(p, "Visiting: look, don't change.");
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

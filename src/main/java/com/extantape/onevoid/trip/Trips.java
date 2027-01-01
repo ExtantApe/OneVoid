@@ -90,9 +90,8 @@ public final class Trips {
             int island = plugin.bridge.islandOf(p.getUniqueId());
             plugin.bells.ensure(island);
             if (first) {
-                Text.tell(p, "<green>This is your island.</green> Break the block under you and it comes back as "
-                        + "something new. Your <aqua>way bell</aqua> is beside it: ring it " + plugin.settings.rings
-                        + " times to go back to the Waycave. Sneak and ring it for your void meter and island options.");
+                Text.tell(p, "<green>Your island!</green> Broken blocks grow back new.");
+                Text.tell(p, "Ring your <aqua>bell</aqua> " + plugin.settings.rings + " times to leave; sneak-ring for options.");
             }
             plugin.rewards.deliver(p);
             plugin.meter.remindOffer(p);
@@ -103,8 +102,7 @@ public final class Trips {
     public void leave(Player p, int island) {
         Optional<Location> dest = landing();
         if (dest.isEmpty()) {
-            Text.warn(p, "The Waycave isn't ready right now, so the bell can't take you there. "
-                    + "Nothing has changed. Try again in a minute, and tell an admin if it keeps happening.");
+            Text.warn(p, "Waycave isn't ready. Try again or tell an admin.");
             return;
         }
         PlayerData d = plugin.store.get(p.getUniqueId());
@@ -122,8 +120,7 @@ public final class Trips {
             // would bring those items back on the ground as well: a duplicate.
             World ob = plugin.bridge.world();
             if (plugin.settings.saveWorld && ob != null) ob.save();
-            Text.tell(p, "You're at the Waycave. Walk through the OneBlock gate to go back to your way bell, "
-                    + "with everything as you left it.");
+            Text.tell(p, "Use the OneBlock gate to go back.");
         });
     }
 

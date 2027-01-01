@@ -26,7 +26,7 @@ A OneBlock add-on for Paper. Players walk into OneBlock through the Waycave, rin
 
 Powers run in real time, survive a restart, and say when they end.
 
-**Visits and teams.** Visits are off until an island's owner turns them on at the bell. Visitors can look around but can't break, place, open, hurt or pick up anything that isn't theirs, and owners can send them home. From the bell, owners can invite a teammate who shares a circle with them. The invitee gets [Join] and [No thanks] buttons, plus a second warning if joining means leaving an island of their own. Their inventory comes with them. Owners can remove teammates, and teammates can leave.
+**Visits and teams.** Visits are off until an island's owner turns them on at the bell. Visitors can look around but can't break, place, open, hurt or pick up anything that isn't theirs, and owners can send them home. From the bell, owners can invite a teammate who shares a circle with them. The invitee gets [Join] and [No] buttons, plus a second warning if joining means leaving an island of their own. Their inventory comes with them. Owners can remove teammates, and teammates can leave.
 
 **Kids.** Travel and teams only ever connect two players who are both online and share a circle. If there are no circles, or a check can't be made, the answer is no. Island data stays on the server, and nothing about players is sent anywhere.
 
