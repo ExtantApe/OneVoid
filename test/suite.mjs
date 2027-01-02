@@ -164,6 +164,15 @@ async function itemsNear(x, y, z, r) {
   return m[1] === 'passed' ? +(c?.[1] ?? 1) : 0
 }
 
+/** Gold ingots lying near a spot in OneBlock, summed over every stack. Other items there don't count. */
+async function goldNear(x, y, z, r) {
+  const m = s.mark()
+  s.cmd(`execute in minecraft:oneblock as @e[type=item,x=${x},y=${y},z=${z},distance=..${r},nbt={Item:{id:"minecraft:gold_ingot"}}] run data get entity @s Item.count`)
+  s.cmd('say gold-count-done')
+  await s.waitFor(/gold-count-done/, 20000, m)
+  return [...s.since(m).matchAll(/has the following entity data: (\d+)/g)].reduce((n, g) => n + +g[1], 0)
+}
+
 async function platform(on = true) {
   await s.run(`execute in minecraft:oneblock run fill -6 100 -6 6 100 6 ${on ? 'minecraft:stone replace minecraft:air' : 'minecraft:air replace minecraft:stone'}`, /Successfully|No blocks|filled|Changed/)
 }
@@ -648,6 +657,8 @@ const tests = {
     await home(a)
     await platform(true)
     await s.run('execute in minecraft:oneblock run tp Ash 0.5 101 0.5', /Teleported/)
+    // Items left on the island by earlier tests (gear from a payout, say) must not be counted as this test's gold.
+    await s.run('execute in minecraft:oneblock run kill @e[type=item,x=0,y=101,z=0,distance=..16]', /Killed|No entity/).catch(() => {})
     await s.run('clear Ash', /Removed|No items/); await s.run('give Ash gold_ingot 9', /Gave/)
     await sleep(1000)
     await s.run('kill Ash', /Killed/)
@@ -658,7 +669,8 @@ const tests = {
     await sleep(2000)
     a = await bot('Ash')
     await sleep(2000)
-    let n = await itemsNear(0.5, 101, 0.5, 8)
+    // Counts gold ingots, on the ground and carried, so anything else lying there can't pass for the drop.
+    const n = await goldNear(0.5, 101, 0.5, 8)
     // Since D431 the death respawns on the island, so after the crash Ash may be back in OneBlock, where the bot's
     // inventory is the OneBlock one. The lobby inventory is checked here only if Ash is in the lobby, and again after
     // the bell below either way.
@@ -668,11 +680,11 @@ const tests = {
     const carried = inOneBlock ? count(a, 'gold_ingot') : 0
     await gate('Ash'); await sleep(1500)
     // Back on the island the bot may land on its own drop and pick it up, so count both: nine gold in all, once.
-    const left = await itemsNear(0.5, 101, 0.5, 8)
-    const gold = count(a, 'gold_ingot') + (left ? 9 : 0)
-    check('crash after a death: no duplicate, no loss', ((n === 1 && carried === 0) || (n === 0 && carried === 9)) && gold === 9 && (inOneBlock || lobby.diamond === 5), `items on island before: ${n}, carried before: ${carried}, after: ${left}, OneBlock inventory: ${JSON.stringify(summary(a))}, ${inOneBlock ? 'back in OneBlock after the restart' : 'lobby: ' + JSON.stringify(lobby)}`)
+    const left = await goldNear(0.5, 101, 0.5, 8)
+    const gold = count(a, 'gold_ingot') + left
+    check('crash after a death: no duplicate, no loss', n + carried === 9 && gold === 9 && (inOneBlock || lobby.diamond === 5), `gold on island before: ${n}, carried before: ${carried}, on island after: ${left}, OneBlock inventory: ${JSON.stringify(summary(a))}, ${inOneBlock ? 'back in OneBlock after the restart' : 'lobby: ' + JSON.stringify(lobby)}`)
     await sleep(3000)
-    const settled = count(a, 'gold_ingot') + ((await itemsNear(0.5, 101, 0.5, 8)) ? 9 : 0)
+    const settled = count(a, 'gold_ingot') + await goldNear(0.5, 101, 0.5, 8)
     check('crash after a death: still nine gold a few seconds later', settled === 9, `${settled} gold, inventory ${JSON.stringify(summary(a))}`)
     // Pick the drop up, as a player would, before leaving by the bell.
     await s.run('execute in minecraft:oneblock as @e[type=item,x=0,y=101,z=0,distance=..8] run tp @s Ash', /Teleported|No entity/).catch(() => {})
@@ -689,7 +701,7 @@ const tests = {
     await gate('Ash'); await sleep(1500)
     // The nine gold picked up after the first crash came out by the bell. It must not also be back on the island.
     await sleep(2000)
-    const goldAll = count(a, 'gold_ingot') + ((await itemsNear(0.5, 101, 0.5, 8)) ? 9 : 0)
+    const goldAll = count(a, 'gold_ingot') + await goldNear(0.5, 101, 0.5, 8)
     check('crash after the way bell: items picked up before leaving aren\'t back on the island', goldAll === settled, `${goldAll} gold now, ${settled} before`)
     check('crash after the way bell: at the station, nothing duplicated or lost', atLanding(where1) && lobby2.diamond === 5 && !lobby2.iron_ingot && count(a, 'iron_ingot') === 4,
       `${where1.dim}, lobby ${JSON.stringify(lobby2)}, OneBlock ${JSON.stringify(summary(a))}`)
