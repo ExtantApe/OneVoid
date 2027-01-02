@@ -68,8 +68,7 @@ public final class BellListener implements Listener {
         }
         if (!member) {
             e.setCancelled(true);
-            if (noticeDue(p)) Text.tell(p, "This is another island's way bell. Only its own players can ring it. "
-                    + "Sneak and ring it for your options.");
+            if (noticeDue(p)) Text.tell(p, "Not your bell. Sneak-ring it for options.");
             return;
         }
         // Let the bell ring normally: the sound is part of the feedback.
@@ -85,8 +84,7 @@ public final class BellListener implements Listener {
         if (r.count < s.rings) {
             rings.put(p.getUniqueId(), r);
             int left = s.rings - r.count;
-            p.sendActionBar(Text.mm("<aqua>Way bell: ring " + r.count + " of " + s.rings + ".</aqua> <white>Ring "
-                    + (left == 1 ? "once more" : left + " more times") + " to go to the Waycave.</white>"));
+            p.sendActionBar(Text.mm("<aqua>Bell " + r.count + "/" + s.rings + ":</aqua> <white>ring " + left + " more for the Waycave.</white>"));
             return;
         }
         rings.remove(p.getUniqueId());

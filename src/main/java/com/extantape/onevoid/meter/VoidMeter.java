@@ -114,11 +114,9 @@ public final class VoidMeter {
         p.sendActionBar(Text.mm("<light_purple>Void meter</light_purple> <white>" + Text.bar(d.meter.points, s.full)
                 + "</white> <aqua>" + gain + "</aqua>" + from));
         if (death && added > 0)
-            Text.tell(p, "The void took what you carried, and gave something back: your void meter went up by "
-                    + String.format("%.1f", added) + " to " + pct(d) + ".");
+            Text.tell(p, "Void took your load. Meter +" + String.format("%.1f", added) + ", now " + pct(d) + ".");
         if (capped)
-            Text.tell(p, "The void has taken all it will count for today. Items still fall in, but the meter won't "
-                    + "move until tomorrow.");
+            Text.tell(p, "Meter done for today. Items still fall in.");
     }
 
     private String pct(PlayerData d) {
@@ -127,8 +125,7 @@ public final class VoidMeter {
 
     public void announceFull(Player p) {
         p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.8f, 1.4f);
-        p.sendMessage(Text.mm("<dark_aqua>OneVoid:</dark_aqua> <light_purple><bold>Your void meter is full!</bold></light_purple> "
-                + "<white>Choose one of three rewards.</white> ")
+        p.sendMessage(Text.mm("<dark_aqua>OneVoid:</dark_aqua> <light_purple><bold>Void meter full!</bold></light_purple> ")
                 .append(Text.mm("<aqua><underlined>[Choose a reward]</underlined></aqua>")
                         .clickEvent(ClickEvent.runCommand("/onevoid reward"))));
     }
